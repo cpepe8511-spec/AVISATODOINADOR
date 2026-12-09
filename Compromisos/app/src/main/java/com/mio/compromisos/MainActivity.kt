@@ -58,7 +58,8 @@ class MainActivity : Activity() {
         root.addView(ScrollView(this).apply { addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
         val bar = LinearLayout(this).apply { setPadding(dp(8), dp(4), dp(8), dp(8)) }
         bar.addView(btn("＋ Nuevo") { edit(null) }, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(btn("🎤 Por voz") { voice() }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(btn("🎤 Voz") { voice() }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(btn("📚 Estudio") { showStudy() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(bar)
         setContentView(root)
     }
@@ -136,6 +137,49 @@ class MainActivity : Activity() {
             }.setNegativeButton("No", null).show()
         })
         col.addView(btn("Cancelar") { showList() })
+        setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    private fun num(v: Int) = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText(v.toString()) }
+
+    private fun showStudy() {
+        inEdit = true
+        val pr = Study.p(this)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(28), dp(16), dp(24)) }
+        col.addView(TextView(this).apply { text = "📚 Bloques de estudio"; textSize = 22f; setTypeface(null, Typeface.BOLD); setTextColor(Color.BLACK) })
+        col.addView(TextView(this).apply {
+            text = "Ciclo: Estudio → Descanso → Repaso → Estudio. En el repaso intenta recordar lo estudiado sin mirar tus apuntes. Una voz te avisa cada cambio, aunque el teléfono esté bloqueado. Cada 4 bloques el descanso es largo (3 veces el normal)."
+            textSize = 13f; setPadding(0, dp(8), 0, dp(8))
+        })
+        val s = num(pr.getInt("s", 25)); val b = num(pr.getInt("b", 5)); val r = num(pr.getInt("r", 5)); val n = num(pr.getInt("n", 4))
+        fun preset(a: Int, bb: Int, rr: Int, nn: Int) { s.setText("$a"); b.setText("$bb"); r.setText("$rr"); n.setText("$nn") }
+        val row = LinearLayout(this)
+        row.addView(btn("25 / 5") { preset(25, 5, 5, 4) }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(btn("50 / 10") { preset(50, 10, 5, 3) }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(btn("90 / 20") { preset(90, 20, 10, 2) }, LinearLayout.LayoutParams(0, -2, 1f))
+        col.addView(lbl("Preajustes (estudio / descanso en minutos)")); col.addView(row)
+        col.addView(lbl("Estudio (min)")); col.addView(s)
+        col.addView(lbl("Descanso (min)")); col.addView(b)
+        col.addView(lbl("Repaso (min)")); col.addView(r)
+        col.addView(lbl("Número de bloques de estudio")); col.addView(n)
+        if (Study.active(this)) {
+            val ph = Study.current(this).getOrNull(pr.getInt("idx", 0))
+            if (ph != null) col.addView(TextView(this).apply {
+                text = "▶ En curso: " + Study.NAMES[ph.kind] + " · termina a las " + SimpleDateFormat("h:mm a", loc).format(Date(pr.getLong("end", 0)))
+                textSize = 15f; setTextColor(0xFF2E7D32.toInt()); setPadding(0, dp(16), 0, 0)
+            })
+        }
+        col.addView(btn("▶ Iniciar sesión") {
+            val a = s.text.toString().toIntOrNull() ?: 0; val bb = b.text.toString().toIntOrNull() ?: 0
+            val rr = r.text.toString().toIntOrNull() ?: 0; val nn = n.text.toString().toIntOrNull() ?: 0
+            if (a !in 1..180 || bb !in 1..60 || rr !in 1..60 || nn !in 1..12) { toast("Revisa los números (estudio 1–180, descanso y repaso 1–60, bloques 1–12)"); return@btn }
+            pr.edit().putInt("s", a).putInt("b", bb).putInt("r", rr).putInt("n", nn).apply()
+            startForegroundService(Intent(this, StudyService::class.java).setAction("START"))
+            toast("Sesión iniciada: " + Study.phases(a, bb, rr, nn).sumOf { it.min } + " min en total. Puedes bloquear el teléfono.")
+            showList()
+        })
+        col.addView(btn("■ Detener sesión") { Study.stop(this); getSystemService(NotificationManager::class.java).cancel(88); toast("Sesión detenida"); showList() })
+        col.addView(btn("Volver") { showList() })
         setContentView(ScrollView(this).apply { addView(col) })
     }
 

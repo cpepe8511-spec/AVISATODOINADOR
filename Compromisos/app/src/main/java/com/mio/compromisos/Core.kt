@@ -106,7 +106,7 @@ class AlarmReceiver : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Sched.all(c) }
+    override fun onReceive(c: Context, i: Intent) { Study.stop(c); Sched.all(c) }
 }
 
 class AlarmService : Service(), TextToSpeech.OnInitListener {
